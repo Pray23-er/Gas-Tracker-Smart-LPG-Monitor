@@ -1,4 +1,3 @@
-
 import streamlit as st
 import joblib
 from datetime import timedelta, datetime
@@ -74,6 +73,15 @@ st.markdown("""
   .stButton > button:hover { background: #15803D !important; }
   
   .info-card { background: #F0FDF4; border-radius: 12px; padding: 12px; border: 1px dashed #86EFAC; }
+  .placeholder-box {
+    background: white;
+    border: 1.5px dashed #86EFAC;
+    border-radius: 16px;
+    padding: 32px 20px;
+    text-align: center;
+    color: #5B7A62;
+    margin-top: 8px;
+  }
 </style>
 """, unsafe_allow_html=True)
 
@@ -102,85 +110,60 @@ with col1:
     gas_kg = st.slider("Gas Filled (kg)", 0.5, 12.5, float(round(kg_calc*2)/2), step=0.5, help="Supported: 1, 2, 3, 4.5, 5, 6.5, 8, 12 kg")
     filled_date = st.date_input("Gas Filled Date", datetime(2026,9,19).date(), min_value=datetime(2026,8,26).date(), max_value=datetime(2026,9,19).date())
     daily_mins = st.slider("Avg Daily Cooking (mins)", 10, 150, 30, step=5, help="10-20m=15d, 30m=12d, 60m=6.5d, 100m+=2d max for 1kg")
-    sessions = st.slider("Sessions Per Day", 1, 4, 2, step=1, help="How many times you cook per day")
-
     predict = st.button("🔮 Predict Finish Date", use_container_width=True)
 
 with col2:
-    st.subheader("📊 How It Works - Real Life Logic")
-    st.markdown("""
-    <div class="gauge-box">
-    <div style="display:grid; grid-template-columns: 1fr 1fr; gap:12px;">
-        <div class="info-card">
-            <b style="color:#14532D;">For 1kg Gas:</b><br>
-            <span style="font-size:13px; line-height:1.8;">
-            🕒 10-20 mins/day → <b>14-15 days</b><br>
-            🕒 30 mins/day → <b>11-13 days</b><br>
-            🕒 60 mins/day → <b>6-7 days</b><br>
-            🔥 100-120 mins → <b>≤2 days</b><br>
-            🔥 150 mins → <b>~1.2 days</b>
-            </span>
-        </div>
-        <div class="info-card">
-            <b style="color:#14532D;">Project Details:</b><br>
-            <span style="font-size:13px; line-height:1.8;">
-            📅 Window: <b>26 Aug - 19 Sep 2026</b><br>
-            🏠 Houses: <b>3000</b> (hoc- names)<br>
-            ⚖️ Kg: 1, 2, 3, 4.5, 5, 6.5, 8, 12<br>
-            🎯 Focus: 1,2,3,5,6,12 kg<br>
-            🤖 Model: RF 4-features<br>
-            ✅ MAE ~2.1 days
-            </span>
-        </div>
-    </div>
-    <div style="margin-top:14px; background:#DCFCE7; padding:10px 14px; border-radius:10px; font-size:13px; color:#14532D;">
-    💡 <b>Try it:</b> Set 1kg → slide daily cooking to 30, then 60, then 100. Watch days drop from 12 → 6 → 2!
-    </div>
-    </div>
-    """, unsafe_allow_html=True)
-
-if predict:
-    gas_div = (gas_kg * 100 / daily_mins) if daily_mins>0 else 0
-    try:
-        if model is not None:
-            if model.n_features_in_ == 4:
-                base_pred = model.predict([[gas_kg, daily_mins, sessions, gas_div]])[0]
+    st.subheader("📊 Prediction Result")
+    if predict:
+        gas_div = (gas_kg * 100 / daily_mins) if daily_mins>0 else 0
+        try:
+            if model is not None:
+                if model.n_features_in_ == 4:
+                    # Sessions removed - fixed value so it has no effect, model uses cooking time
+                    base_pred = model.predict([[gas_kg, daily_mins, 1, gas_div]])[0]
+                else:
+                    base_pred = model.predict([[gas_kg, daily_mins]])[0]
             else:
-                base_pred = model.predict([[gas_kg, daily_mins]])[0]
-        else:
+                base_pred = 10
+        except:
             base_pred = 10
-    except:
-        base_pred = 10
 
-    final_pred = max(1, base_pred)
-    pred_int = int(round(final_pred))
-    finish = filled_date + timedelta(days=pred_int)
+        final_pred = max(1, base_pred)
+        pred_int = int(round(final_pred))
+        finish = filled_date + timedelta(days=pred_int)
 
-    st.markdown("---")
-    st.markdown(f"""
-    <div class="result-card">
-        <div style="letter-spacing:2px; font-size:12px; opacity:0.9;">🔥 GAS WILL FINISH ON</div>
-        <div style="font-size:36px; font-weight:900; margin:12px 0;">{finish.strftime('%A, %d %B %Y')}</div>
-        <div style="font-size:15px; background:rgba(255,255,255,0.18); display:inline-block; padding:6px 14px; border-radius:20px;">{pred_int} days • {gas_kg}kg • {daily_mins} mins/day • {sessions} sessions</div>
-    </div>
-    """, unsafe_allow_html=True)
-
-    st.write("")
-    c1,c2,c3,c4 = st.columns(4)
-    with c1: st.markdown(f'<div class="metric-box"><b>{gas_kg}kg</b><br><small>Gas Filled</small></div>', unsafe_allow_html=True)
-    with c2: st.markdown(f'<div class="metric-box"><b>{daily_mins} min</b><br><small>Daily Use</small></div>', unsafe_allow_html=True)
-    with c3: st.markdown(f'<div class="metric-box"><b>{pred_int} Days</b><br><small>Finishes {finish.strftime("%d %b")}</small></div>', unsafe_allow_html=True)
-    with c4: st.markdown(f'<div class="metric-box"><b>₦{amount:,}</b><br><small>Paid</small></div>', unsafe_allow_html=True)
-
-    st.markdown(f"""
-    <div class="gauge-box">
-        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
-            <b style="color:#14532D;">⛽ Gas Lifespan Gauge</b>
-            <span style="background:#DCFCE7; color:#14532D; padding:4px 10px; border-radius:12px; font-size:12px; font-weight:700;">{pred_int} days left</span>
+        st.markdown(f"""
+        <div class="result-card">
+            <div style="letter-spacing:2px; font-size:12px; opacity:0.9;">🔥 GAS WILL FINISH ON</div>
+            <div style="font-size:36px; font-weight:900; margin:12px 0;">{finish.strftime('%A, %d %B %Y')}</div>
+            <div style="font-size:15px; background:rgba(255,255,255,0.18); display:inline-block; padding:6px 14px; border-radius:20px;">{pred_int} days • {gas_kg}kg • {daily_mins} mins/day</div>
         </div>
-        <div style="background:#E5E7EB; border-radius:10px; height:18px; overflow:hidden;">
-            <div style="background: linear-gradient(90deg, #16A34A, #22C55E); width:100%; height:100%; border-radius:10px;"></div>
+        """, unsafe_allow_html=True)
+
+        st.write("")
+        c1,c2,c3,c4 = st.columns(4)
+        with c1: st.markdown(f'<div class="metric-box"><b>{gas_kg}kg</b><br><small>Gas Filled</small></div>', unsafe_allow_html=True)
+        with c2: st.markdown(f'<div class="metric-box"><b>{daily_mins} min</b><br><small>Daily Use</small></div>', unsafe_allow_html=True)
+        with c3: st.markdown(f'<div class="metric-box"><b>{pred_int} Days</b><br><small>Finishes {finish.strftime("%d %b")}</small></div>', unsafe_allow_html=True)
+        with c4: st.markdown(f'<div class="metric-box"><b>₦{amount:,}</b><br><small>Paid</small></div>', unsafe_allow_html=True)
+
+        st.markdown(f"""
+        <div class="gauge-box">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+                <b style="color:#14532D;">⛽ Gas Lifespan Gauge</b>
+                <span style="background:#DCFCE7; color:#14532D; padding:4px 10px; border-radius:12px; font-size:12px; font-weight:700;">{pred_int} days left</span>
+            </div>
+            <div style="background:#E5E7EB; border-radius:10px; height:18px; overflow:hidden;">
+                <div style="background: linear-gradient(90deg, #16A34A, #22C55E); width:100%; height:100%; border-radius:10px;"></div>
+            </div>
+            <div style="margin-top:8px; font-size:12px; color:#5B7A62;">Filled {filled_date.strftime('%d %b %Y')} → Finish {finish.strftime('%d %b %Y')} • Cooking {daily_mins} mins daily</div>
         </div>
-        <div style="margin-top:8px; font-size:12px; color:#5B7A62;">Filled {filled_date.strftime('%d %b %Y')} → Finish {finish.strftime('%d %b %Y')} • Cooking {daily_mins} mins in {sessions} sessions daily</div>
-    </div>
-    """, unsafe_allow_html=True)
+        """, unsafe_allow_html=True)
+    else:
+        st.markdown("""
+        <div class="placeholder-box">
+            <div style="font-size:32px;">🔮</div>
+            <div style="font-weight:700; color:#14532D; margin:8px 0;">Your result will appear here</div>
+            <div style="font-size:13px;">Fill in your gas details on the left<br/>and click <b>Predict Finish Date</b></div>
+        </div>
+        """, unsafe_allow_html=True)
